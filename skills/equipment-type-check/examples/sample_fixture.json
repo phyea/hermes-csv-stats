@@ -1,0 +1,23 @@
+{
+  "Demo Server X1": {
+    "type": "服务器",
+    "confidence": 0.9,
+    "sources": [
+      {"url": "https://example.com/demo-server-x1", "title": "Demo Server X1 机架服务器", "snippet": "双路机架服务器"}
+    ]
+  },
+  "Demo Switch S1": {
+    "type": "交换机",
+    "confidence": 0.88,
+    "sources": [
+      {"url": "https://example.com/demo-switch-s1", "title": "Demo Switch S1 交换机", "snippet": "24 口接入交换机"}
+    ]
+  },
+  "Demo Firewall F1": {
+    "type": "防火墙",
+    "confidence": 0.91,
+    "sources": [
+      {"url": "https://example.com/demo-firewall-f1", "title": "Demo Firewall F1 防火墙", "snippet": "下一代防火墙"}
+    ]
+  }
+}

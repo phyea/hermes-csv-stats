@@ -317,9 +317,29 @@ def unique_path(path):
     return path
 
 
+def selftest():
+    example = Path(__file__).resolve().parent.parent / "examples" / "sample.csv"
+    if not example.exists():
+        print(f"SELFTEST FAIL: 缺少示例文件 {example}")
+        return 1
+    try:
+        sources, tables = load_tables([str(example)])
+        _, summary = build_markdown(sources, tables, "核心机房设备统计", "selftest", "20260101", detail=True)
+        expected = {"server": 1, "switch": 1, "firewall": 1, "gateway": 1}
+        nonzero = {key: value for key, value in summary["counts"].items() if value}
+        if summary["total"] != 4 or nonzero != expected or summary["review"] != 1:
+            raise AssertionError(f"统计结果不符合预期：{summary}")
+        print("SELFTEST PASS")
+        return 0
+    except Exception as exc:  # noqa: BLE001
+        print(f"SELFTEST FAIL: {exc}")
+        return 1
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="CSV 设备表 -> Markdown 统计文件（7 类数量 + 设备详情）")
-    parser.add_argument("--input", nargs="+", required=True, help="CSV 文件路径；可多个；用 - 表示从标准输入读取")
+    parser.add_argument("--input", nargs="+", help="CSV 文件路径；可多个；用 - 表示从标准输入读取")
+    parser.add_argument("--selftest", action="store_true", help="用内置样例自检")
     parser.add_argument("--output", help="输出的 Markdown 路径；默认 ./统计表_YYYYMMDD.md")
     parser.add_argument("--title", default="核心机房设备统计")
     parser.add_argument("--date", help="文件名日期 YYYYMMDD，默认取今天")
@@ -327,6 +347,10 @@ def main(argv=None):
     parser.add_argument("--encoding", help="强制指定编码：utf-8 / gb18030 ...")
     parser.add_argument("--delimiter", help="强制指定分隔符：',' ';' '\\t'")
     args = parser.parse_args(argv)
+    if args.selftest:
+        return selftest()
+    if not args.input:
+        parser.error("需要 --input，或使用 --selftest")
 
     try:
         sources, tables = load_tables(args.input, args.encoding, args.delimiter)

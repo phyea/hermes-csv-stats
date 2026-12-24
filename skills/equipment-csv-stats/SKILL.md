@@ -17,6 +17,7 @@ metadata:
 ## When to Use
 
 - 用户给了机房设备 CSV（或粘贴了一段表格文本），要「统计一下」「出统计表」；
+- 如果输入是 Excel（.xlsx）：先用 `equipment-excel-to-csv` 转成 CSV，再用本技能；
 - 需要把杂乱的设备类型（如「无线网关服务器」「数据中心接入交换机（到宝山大数据）」）归到 7 个类别；
 - 想要 Markdown 结果，而不是 Excel。
 
@@ -41,6 +42,12 @@ python3 "${HERMES_SKILL_DIR}/scripts/csv_stats.py" \
 3. **汇报结果**：读一遍生成的 Markdown，告诉用户：合计台数、7 类数量、待复核类型；把 `.md` 文件交给用户（或贴出内容）。
 
 4. **自检**（可选）：
+
+```bash
+python3 "${HERMES_SKILL_DIR}/scripts/csv_stats.py" --selftest
+```
+
+   预期输出 `SELFTEST PASS`。也可以跑完整样例：
 
 ```bash
 python3 "${HERMES_SKILL_DIR}/scripts/csv_stats.py" \
