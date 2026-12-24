@@ -10,6 +10,16 @@
 
 三个技能都可以单独安装、单独使用；不需要 openpyxl / pandas，不需要 API key。
 
+## 一把梭自测（不需要 Hermes / 不需要联网）
+
+在仓库目录下运行：
+
+```bash
+python3 quick_test.py
+```
+
+它会依次跑三个技能的 `--selftest`，再用示例 Excel 走一遍「转换 → 统计」，用示例 CSV 走一遍「型号核对」，最后打印 `ALL TESTS PASS`。只依赖 Python 标准库。
+
 ## 典型流程
 
 ```
