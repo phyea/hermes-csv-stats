@@ -8,16 +8,18 @@
   1. 运行三个技能各自的内置自检（--selftest）
   2. 用示例 Excel 走一遍 转换 -> 统计
   3. 用示例 CSV + 固定检索结果走一遍 型号核对
+生成的文件保留在 quick_test_output/，可以直接打开查看。
 全部通过后打印 ALL TESTS PASS。
 """
 
+import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PY = sys.executable
+OUT = ROOT / "quick_test_output"
 
 
 def run(label, *args):
@@ -45,46 +47,47 @@ def main():
     run("CSV 统计自检", stats, "--selftest")
     run("型号核对自检", checker, "--selftest")
 
-    with tempfile.TemporaryDirectory(prefix="eqskill_") as tmp:
-        tmp = Path(tmp)
-        run(
-            "示例：Excel -> CSV",
-            converter,
-            "--input", ROOT / "skills/equipment-excel-to-csv/examples/sample.xlsx",
-            "--output-dir", tmp / "csv",
-        )
-        csvs = sorted((tmp / "csv").glob("*.csv"))
-        if len(csvs) != 2:
-            print(f"FAIL: 应生成 2 个 CSV，实际 {len(csvs)}")
+    shutil.rmtree(OUT, ignore_errors=True)
+    OUT.mkdir(parents=True)
+
+    run(
+        "示例：Excel -> CSV",
+        converter,
+        "--input", ROOT / "skills/equipment-excel-to-csv/examples/sample.xlsx",
+        "--output-dir", OUT / "csv",
+    )
+    csvs = sorted((OUT / "csv").glob("*.csv"))
+    if len(csvs) != 2:
+        print(f"FAIL: 应生成 2 个 CSV，实际 {len(csvs)}")
+        return 1
+
+    stats_path = OUT / "统计表.md"
+    run("示例：CSV -> 统计表", stats, "--input", *csvs, "--output", stats_path)
+    stats_text = stats_path.read_text(encoding="utf-8")
+    if "合计：5 台" not in stats_text or "设备数量" not in stats_text:
+        print("FAIL: 统计表内容不符合预期")
+        return 1
+
+    report_path = OUT / "核对报告.md"
+    run(
+        "示例：CSV -> 类型核对报告",
+        checker,
+        "--input", ROOT / "skills/equipment-type-check/examples/sample.csv",
+        "--engine", "fixture",
+        "--fixture", ROOT / "skills/equipment-type-check/examples/sample_fixture.json",
+        "--no-verify",
+        "--cache", "",
+        "--output", report_path,
+    )
+    report_text = report_path.read_text(encoding="utf-8")
+    for marker in ("疑似不一致", "表内矛盾", "无法核对", "一致"):
+        if marker not in report_text:
+            print(f"FAIL: 报告缺少「{marker}」")
             return 1
 
-        stats_path = tmp / "统计表.md"
-        run("示例：CSV -> 统计表", stats, "--input", *csvs, "--output", stats_path)
-        stats_text = stats_path.read_text(encoding="utf-8")
-        if "合计：5 台" not in stats_text or "设备数量" not in stats_text:
-            print("FAIL: 统计表内容不符合预期")
-            return 1
-
-        report_path = tmp / "核对报告.md"
-        run(
-            "示例：CSV -> 类型核对报告",
-            checker,
-            "--input", ROOT / "skills/equipment-type-check/examples/sample.csv",
-            "--engine", "fixture",
-            "--fixture", ROOT / "skills/equipment-type-check/examples/sample_fixture.json",
-            "--no-verify",
-            "--cache", "",
-            "--output", report_path,
-        )
-        report_text = report_path.read_text(encoding="utf-8")
-        for marker in ("疑似不一致", "表内矛盾", "无法核对", "一致"):
-            if marker not in report_text:
-                print(f"FAIL: 报告缺少「{marker}」")
-                return 1
-
-        print("\n生成的文件：")
-        for path in sorted(p for p in tmp.rglob("*") if p.is_file()):
-            print(f"  {path}")
+    print("\n生成的文件（可以打开查看）：")
+    for path in sorted(p for p in OUT.rglob("*") if p.is_file()):
+        print(f"  {path}")
 
     print("\nALL TESTS PASS")
     return 0

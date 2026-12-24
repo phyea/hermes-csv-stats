@@ -20,6 +20,8 @@ python3 quick_test.py
 
 它会依次跑三个技能的 `--selftest`，再用示例 Excel 走一遍「转换 → 统计」，用示例 CSV 走一遍「型号核对」，最后打印 `ALL TESTS PASS`。只依赖 Python 标准库。
 
+生成的文件保留在 `quick_test_output/`，可以直接打开 `统计表.md` 和 `核对报告.md` 看效果。
+
 ## 典型流程
 
 ```

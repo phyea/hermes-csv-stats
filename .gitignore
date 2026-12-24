@@ -2,3 +2,4 @@ type_check_cache.json
 __pycache__/
 *.pyc
 .DS_Store
+quick_test_output/
