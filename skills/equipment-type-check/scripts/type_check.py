@@ -7,11 +7,12 @@
   3. 与 CSV 里标注的类型比对，输出「疑似不一致 / 表内矛盾 / 无法核对 / 一致」
   4. 只生成报告，不改 CSV
 
-只用 Python 标准库；引擎默认 360 搜索 -> Bing，失败自动切换。
+只用 Python 标准库；引擎默认 360 桌面版 -> 360 手机版 -> Bing，失败自动切换。
 """
 
 import argparse
 import csv
+import html
 import io
 import json
 import os
@@ -284,7 +285,7 @@ def fetch(url, timeout=8, retries=2, interval=1.0):
 
 
 def _clean_html(text):
-    text = re.sub(r"<[^>]+>", "", text or "")
+    text = html.unescape(re.sub(r"<[^>]+>", "", text or ""))
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -338,7 +339,28 @@ def so_search(query, limit=5, timeout=8, retries=2, interval=1.0):
     return results
 
 
-ENGINES = {"bing": bing_search, "so": so_search}
+def so_mobile_search(query, limit=5, timeout=8, retries=2, interval=1.0):
+    url = "https://m.so.com/s?" + urllib.parse.urlencode({"q": query})
+    _, page = fetch(url, timeout, retries, interval)
+    _reject_blocked(page)
+    results = []
+    for chunk in re.split(r'<div class="g-card res-list', page)[1:]:
+        real = re.search(r'data-pcurl="([^"]+)"', chunk) or re.search(r'data-mdurl="([^"]+)"', chunk)
+        title = re.search(r'<h3[^>]*class="res-title[^"]*"[^>]*>(.*?)</h3>', chunk, re.S)
+        if not real or not title:
+            continue
+        desc = re.search(r'<p[^>]*class="[^"]*(?:g-main|summary)[^"]*"[^>]*>(.*?)</p>', chunk, re.S)
+        results.append({
+            "title": _clean_html(title.group(1)),
+            "url": html.unescape(real.group(1)),
+            "snippet": _clean_html(desc.group(1)) if desc else "",
+        })
+        if len(results) >= limit:
+            break
+    return results
+
+
+ENGINES = {"bing": bing_search, "so": so_search, "som": so_mobile_search}
 
 
 def verify_url(url, tokens, timeout=8):
@@ -404,7 +426,7 @@ def search_model(model, engines, timeout=8, retries=2, interval=1.0, verify=True
         return {"status": "not_found", "error": "型号过于笼统，无法检索", "sources": []}
     errors = []
     weak = None
-    for engine in engines:
+    for engine in list(engines):
         engine = engine.strip().lower()
         if engine not in ENGINES:
             errors.append(f"未知引擎 {engine}")
@@ -414,6 +436,8 @@ def search_model(model, engines, timeout=8, retries=2, interval=1.0, verify=True
                                       retries=retries, interval=interval)
         except SearchError as exc:
             errors.append(f"{engine}: {exc}")
+            if "blocked_by_engine" in str(exc) and engine in engines:
+                engines.remove(engine)
             continue
         relevant = [item for item in results if _relevant(item, tokens)]
         if not relevant:
@@ -501,7 +525,10 @@ def evaluate(group, result, offline):
     if result.get("status") == "not_found":
         item["reason"] = result.get("error") or "未找到公开资料"
     else:
-        item["reason"] = result.get("error") or "检索失败"
+        reason = result.get("error") or "检索失败"
+        if "blocked_by_engine" in reason:
+            reason = "搜索站点暂时限制访问（反爬），请稍后重试"
+        item["reason"] = reason
     return item
 
 
@@ -783,7 +810,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="逐个检索设备型号，核对 CSV 中标注的类型是否正确（只出报告）")
     parser.add_argument("--input", nargs="*", help="CSV 文件；可多个；用 - 从标准输入读")
     parser.add_argument("--output", help="输出 Markdown，默认 类型核对报告_YYYYMMDD.md")
-    parser.add_argument("--engine", default="so,bing", help="搜索引擎链，默认 so,bing")
+    parser.add_argument("--engine", default="so,som,bing", help="搜索引擎链，默认 so,som,bing")
     parser.add_argument("--fixture", help="本地固定结果（测试/离线用）")
     parser.add_argument("--cache", default="type_check_cache.json", help="检索缓存文件，设为空字符串可关闭")
     parser.add_argument("--limit", type=int, default=0, help="最多检索多少个不同型号，0=全部")
