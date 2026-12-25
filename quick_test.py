@@ -85,6 +85,18 @@ def main():
             print(f"FAIL: 报告缺少「{marker}」")
             return 1
 
+    run(
+        "示例：完整流程（转换 -> 核对 -> 人工确认 -> 统计，离线）",
+        ROOT / "run_workflow.py",
+        "--input", ROOT / "skills/equipment-excel-to-csv/examples/sample.xlsx",
+        "--output-dir", OUT / "workflow",
+        "--offline",
+        "--yes",
+    )
+    if not list((OUT / "workflow").glob("workflow_*/统计表.md")):
+        print("FAIL: 完整流程没有生成统计表")
+        return 1
+
     print("\n生成的文件（可以打开查看）：")
     for path in sorted(p for p in OUT.rglob("*") if p.is_file()):
         print(f"  {path}")
