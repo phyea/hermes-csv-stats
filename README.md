@@ -145,7 +145,17 @@ skills/
 - 数量区只统计「标签ID」非空的行；`合计 = 7 类之和 = 标签ID非空行数`；
 - 详情区保留所有数据行；类型列写归并后的类别；
 - 输出含：设备数量、设备详情、类型归并说明、待复核类型；
-- `--no-detail` 只输出数量表。
+- `--counts-only` 只输出 7 类数量表（默认文件名 `最终统计表_<YYYYMMDD>.md`），用于「最终统计」；
+- `--no-detail` 输出数量 + 归并说明，不含设备明细；
+- **不要按型号汇总，也不要因为型号核对报告而过滤统计行**；类型有改动时改 CSV 的「设备类型」列再重跑。
+
+只要 7 类数量表（例如「最终统计」）时：
+
+```bash
+python3 skills/equipment-csv-stats/scripts/csv_stats.py \
+  --input csv/*.csv --output 最终统计表.md --counts-only
+```
+
 
 ### equipment-type-check
 

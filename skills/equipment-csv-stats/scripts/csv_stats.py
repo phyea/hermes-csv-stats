@@ -11,6 +11,7 @@
   python3 csv_stats.py --input devices.csv
   python3 csv_stats.py --input devices.csv --output 统计表_20261217.md
   python3 csv_stats.py --input a.csv b.csv --no-detail
+  python3 csv_stats.py --input a.csv --counts-only
 """
 
 import argparse
@@ -217,7 +218,7 @@ def load_tables(paths, encoding=None, delimiter=None):
     return sources, tables
 
 
-def build_markdown(sources, tables, title, generated_at, date_tag, detail=True):
+def build_markdown(sources, tables, title, generated_at, date_tag, detail=True, appendices=True):
     rows = []
     raw_types = OrderedDict()
     counts = Counter()
@@ -281,25 +282,26 @@ def build_markdown(sources, tables, title, generated_at, date_tag, detail=True):
             lines.append("| " + " | ".join(cells) + " |")
         lines.append("")
 
-    lines.append("## 类型归并说明")
-    lines.append("")
-    lines.append("| 原始类型 | 归入类别 | 行数 | 依据 |")
-    lines.append("| --- | --- | ---: | --- |")
-    for raw, entry in sorted(raw_types.items(), key=lambda item: (-item[1]["count"], item[0])):
-        lines.append(f"| {md_cell(raw)} | {LABEL_BY_ID[entry['cid']]} | {entry['count']} | {entry['basis']} |")
-    lines.append("")
-
     review_items = [(raw, entry) for raw, entry in raw_types.items() if entry["review"]]
-    if review_items:
-        lines.append("## 待复核类型")
+    if appendices:
+        lines.append("## 类型归并说明")
         lines.append("")
-        lines.append("以下类型来自未识别名称或多个类别同时命中，已按规则归并，建议人工确认：")
-        lines.append("")
-        lines.append("| 原始类型 | 当前归入 | 行数 | 说明 |")
+        lines.append("| 原始类型 | 归入类别 | 行数 | 依据 |")
         lines.append("| --- | --- | ---: | --- |")
-        for raw, entry in sorted(review_items, key=lambda item: -item[1]["count"]):
+        for raw, entry in sorted(raw_types.items(), key=lambda item: (-item[1]["count"], item[0])):
             lines.append(f"| {md_cell(raw)} | {LABEL_BY_ID[entry['cid']]} | {entry['count']} | {entry['basis']} |")
         lines.append("")
+
+        if review_items:
+            lines.append("## 待复核类型")
+            lines.append("")
+            lines.append("以下类型来自未识别名称或多个类别同时命中，已按规则归并，建议人工确认：")
+            lines.append("")
+            lines.append("| 原始类型 | 当前归入 | 行数 | 说明 |")
+            lines.append("| --- | --- | ---: | --- |")
+            for raw, entry in sorted(review_items, key=lambda item: -item[1]["count"]):
+                lines.append(f"| {md_cell(raw)} | {LABEL_BY_ID[entry['cid']]} | {entry['count']} | {entry['basis']} |")
+            lines.append("")
 
     return "\n".join(lines) + "\n", {"total": total, "counts": dict(counts), "rows": len(rows),
                                        "tag_non_empty": tag_non_empty, "invalid_tag": invalid_tag,
@@ -324,11 +326,17 @@ def selftest():
         return 1
     try:
         sources, tables = load_tables([str(example)])
-        _, summary = build_markdown(sources, tables, "核心机房设备统计", "selftest", "20260101", detail=True)
+        text, summary = build_markdown(sources, tables, "核心机房设备统计", "selftest", "20260101", detail=True)
         expected = {"server": 1, "switch": 1, "firewall": 1, "gateway": 1}
         nonzero = {key: value for key, value in summary["counts"].items() if value}
         if summary["total"] != 4 or nonzero != expected or summary["review"] != 1:
             raise AssertionError(f"统计结果不符合预期：{summary}")
+        counts_text, _ = build_markdown(sources, tables, "核心机房设备统计", "selftest", "20260101",
+                                        detail=False, appendices=False)
+        if "| 服务器 | 交换机 | 堡垒机 | 防火墙 | 网关 | 数据库 | 其他 | 合计(台) |" not in counts_text:
+            raise AssertionError("最终统计表缺少 7 类表头")
+        if "设备详情" in counts_text or "类型归并说明" in counts_text:
+            raise AssertionError("--counts-only 不应包含明细或归并说明")
         print("SELFTEST PASS")
         return 0
     except Exception as exc:  # noqa: BLE001
@@ -344,6 +352,7 @@ def main(argv=None):
     parser.add_argument("--title", default="核心机房设备统计")
     parser.add_argument("--date", help="文件名日期 YYYYMMDD，默认取今天")
     parser.add_argument("--no-detail", action="store_true", help="只输出数量区，不输出设备详情")
+    parser.add_argument("--counts-only", action="store_true", help="只输出 7 类数量表（最终统计），不要详情与归并说明")
     parser.add_argument("--encoding", help="强制指定编码：utf-8 / gb18030 ...")
     parser.add_argument("--delimiter", help="强制指定分隔符：',' ';' '\\t'")
     args = parser.parse_args(argv)
@@ -357,9 +366,11 @@ def main(argv=None):
         now = datetime.now()
         date_tag = args.date or now.strftime("%Y%m%d")
         markdown, summary = build_markdown(
-            sources, tables, args.title, now.strftime("%Y-%m-%d %H:%M:%S"), date_tag, detail=not args.no_detail
+            sources, tables, args.title, now.strftime("%Y-%m-%d %H:%M:%S"), date_tag,
+            detail=not args.no_detail and not args.counts_only, appendices=not args.counts_only,
         )
-        output = Path(args.output) if args.output else Path(f"统计表_{date_tag}.md")
+        default_name = f"最终统计表_{date_tag}.md" if args.counts_only else f"统计表_{date_tag}.md"
+        output = Path(args.output) if args.output else Path(default_name)
         output = unique_path(output)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(markdown, encoding="utf-8")
@@ -367,7 +378,10 @@ def main(argv=None):
         print(f"已生成：{output.resolve()}")
         print(f"数据行 {summary['rows']}，标签ID非空 {summary['tag_non_empty']}，合计 {summary['total']}（{parts}）")
         if summary["review"]:
-            print(f"提示：有 {summary['review']} 种类型需要复核，详见文末「待复核类型」。")
+            if args.counts_only:
+                print(f"提示：有 {summary['review']} 种类型需要复核；最终统计表已按规则归并。")
+            else:
+                print(f"提示：有 {summary['review']} 种类型需要复核，详见文末「待复核类型」。")
         return 0
     except InputError as exc:
         print(f"[错误] {exc}", file=sys.stderr)

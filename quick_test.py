@@ -68,6 +68,15 @@ def main():
         print("FAIL: 统计表内容不符合预期")
         return 1
 
+    counts_path = OUT / "最终统计表.md"
+    run("示例：CSV -> 最终统计表（仅 7 类）", stats, "--input", *csvs,
+        "--counts-only", "--output", counts_path)
+    counts_text = counts_path.read_text(encoding="utf-8")
+    expected_header = "| 服务器 | 交换机 | 堡垒机 | 防火墙 | 网关 | 数据库 | 其他 | 合计(台) |"
+    if expected_header not in counts_text or "设备详情" in counts_text:
+        print("FAIL: 最终统计表不是 7 类数量表")
+        return 1
+
     report_path = OUT / "核对报告.md"
     run(
         "示例：CSV -> 类型核对报告",

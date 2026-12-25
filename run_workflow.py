@@ -35,11 +35,12 @@ def run(label, *args):
     return proc
 
 
-def stats_command(csvs, output):
+def stats_command(csvs, output, counts_only=False):
     return (
         f"python3 {shlex.quote(str(STATS))} "
         + " ".join(f"--input {shlex.quote(str(p))}" for p in csvs)
         + f" --output {shlex.quote(str(output))}"
+        + (" --counts-only" if counts_only else "")
     )
 
 
@@ -52,6 +53,7 @@ def main(argv=None):
     parser.add_argument("--offline", action="store_true", help="型号核对不联网，只查表内矛盾")
     parser.add_argument("--skip-check", action="store_true", help="跳过型号核对，直接统计")
     parser.add_argument("--yes", action="store_true", help="无人值守：核对完直接统计，不等人工确认")
+    parser.add_argument("--counts-only", action="store_true", help="最终统计只输出 7 类数量表（服务器/交换机/.../合计）")
     args = parser.parse_args(argv)
 
     source = Path(args.input).expanduser().resolve()
@@ -102,11 +104,14 @@ def main(argv=None):
             if answer not in ("y", "yes"):
                 print("\n已停止在核对阶段，尚未统计。CSV 和报告都保留在上面。")
                 print("稍后修改完 CSV，可直接运行：")
-                print(stats_command(csvs, run_dir / "统计表.md"))
+                print(stats_command(csvs, run_dir / ("最终统计表.md" if args.counts_only else "统计表.md"), args.counts_only))
                 return 0
 
-    stats_path = run_dir / "统计表.md"
-    run("3/3 CSV -> 统计表", STATS, "--input", *csvs, "--output", stats_path)
+    stats_path = run_dir / ("最终统计表.md" if args.counts_only else "统计表.md")
+    stats_args = [STATS, "--input", *csvs, "--output", stats_path]
+    if args.counts_only:
+        stats_args.append("--counts-only")
+    run("3/3 CSV -> 统计表", *stats_args)
 
     print("\n完成。产物：")
     if not args.skip_check:
