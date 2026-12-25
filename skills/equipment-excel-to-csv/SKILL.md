@@ -17,7 +17,7 @@ metadata:
 - 用户上传了 `.xlsx`，要转成 CSV；
 - 一个工作簿里有多个 Sheet（多个校区 / 教学楼）；
 - 表格里有合并单元格（例如「楼栋」纵向合并）；
-- 转换结果要交给 `equipment-csv-stats` 统计，或交给 `equipment-type-check` 核对。
+- 推荐顺序：先转换，再用 `equipment-type-check` 核对型号，人工确认后再用 `equipment-csv-stats` 统计。
 
 ## Procedure
 

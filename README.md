@@ -18,20 +18,44 @@
 python3 quick_test.py
 ```
 
-它会依次跑三个技能的 `--selftest`，再用示例 Excel 走一遍「转换 → 统计」，用示例 CSV 走一遍「型号核对」，最后打印 `ALL TESTS PASS`。只依赖 Python 标准库。
+它会依次跑三个技能的 `--selftest`，再用示例走一遍「Excel → CSV → 型号核对 → 人工确认 → 统计」，最后打印 `ALL TESTS PASS`。只依赖 Python 标准库。
 
 生成的文件保留在 `quick_test_output/`，可以直接打开 `统计表.md` 和 `核对报告.md` 看效果。
 
-## 典型流程
+## 典型流程（带人工确认）
 
 ```
 设备表.xlsx
    │  equipment-excel-to-csv
    ▼
-东校区.csv / 西校区.csv
-   │  equipment-csv-stats        │  equipment-type-check
-   ▼                             ▼
-统计表_*.md               类型核对报告_*.md（含来源，供人工确认）
+CSV（每个 Sheet 一个）
+   │  equipment-type-check
+   ▼
+型号核对报告 → 人工确认；需要时修正 CSV 的「设备类型」列
+   │  equipment-csv-stats
+   ▼
+统计表.md
+```
+
+## 一步跑完整流程（本地）
+
+```bash
+python3 run_workflow.py --input 设备表.xlsx
+```
+
+它会依次执行「Excel → CSV」「型号核对」，然后**停下来**等你看报告：确认无误或修改好 CSV 的「设备类型」列后，按 `y` 才继续统计。每次运行新建 `workflow_output/workflow_YYYYMMDD_HHMMSS/`，不会覆盖上一次。
+
+常用参数：
+
+```bash
+# 不联网快速演练（核对只查表内矛盾）
+python3 run_workflow.py --input 设备表.xlsx --offline --yes
+
+# 已经核对过，直接统计
+python3 run_workflow.py --input 设备表.csv --skip-check
+
+# 先查前 20 个型号
+python3 run_workflow.py --input 设备表.xlsx --limit 20
 ```
 
 ## 安装
